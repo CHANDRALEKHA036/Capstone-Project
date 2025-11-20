@@ -3,25 +3,142 @@
 {% block title %}Products - Warehouse Manager{% endblock %}
 
 {% block content %}
-<div class="container">
+<div class="container-fluid">
     <div class="row">
         <div class="col-12">
             <h2><i class="fas fa-pills"></i> Products</h2>
-            <p class="text-muted">View all available medicines</p>
+            <p class="text-muted">View all available medicines (Read Only)</p>
             <hr>
         </div>
     </div>
 
-    <div class="row mt-4">
+    <!-- Search and Filter Form -->
+    <div class="row mb-4">
         <div class="col-12">
-            <div class="alert alert-info">
-                <h4 class="alert-heading"><i class="fas fa-clock"></i> Coming Soon!</h4>
-                <p>The product listing page will be implemented in <strong>Phase 3</strong>.</p>
-                <hr>
-                <p class="mb-0">
-                    <strong>Features:</strong> Search, filter by category, sort options, pagination, and detailed medicine information.
-                </p>
+            <div class="card">
+                <div class="card-body">
+                    <form method="GET" action="{{ url_for('shared.products') }}" class="row g-3">
+                        <div class="col-md-5">
+                            {{ form.search.label(class="form-label") }}
+                            {{ form.search(class="form-control", placeholder="Search by name or manufacturer") }}
+                        </div>
+                        <div class="col-md-3">
+                            {{ form.category.label(class="form-label") }}
+                            {{ form.category(class="form-select") }}
+                        </div>
+                        <div class="col-md-2">
+                            {{ form.sort_by.label(class="form-label") }}
+                            {{ form.sort_by(class="form-select") }}
+                        </div>
+                        <div class="col-md-2 d-flex align-items-end">
+                            <button type="submit" class="btn btn-primary w-100">
+                                <i class="fas fa-filter"></i> Filter
+                            </button>
+                        </div>
+                    </form>
+                </div>
             </div>
+        </div>
+    </div>
+
+    <!-- Medicines Table -->
+    <div class="row">
+        <div class="col-12">
+            {% if medicines.items %}
+            <div class="card">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-primary">
+                                <tr>
+                                    <th>Name</th>
+                                    <th>Category</th>
+                                    <th>Manufacturer</th>
+                                    <th>Price (₹)</th>
+                                    <th>Stock</th>
+                                    <th>Expiry Date</th>
+                                    <th>Barcode</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for medicine in medicines.items %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ medicine.name }}</strong>
+                                        {% if medicine.is_low_stock() %}
+                                        <span class="badge bg-warning text-dark ms-1">
+                                            <i class="fas fa-exclamation-triangle"></i> Low Stock
+                                        </span>
+                                        {% endif %}
+                                        {% if medicine.is_expired() %}
+                                        <span class="badge bg-danger ms-1">
+                                            <i class="fas fa-times-circle"></i> Expired
+                                        </span>
+                                        {% elif medicine.is_expiring_soon() %}
+                                        <span class="badge bg-warning text-dark ms-1">
+                                            <i class="fas fa-clock"></i> Expiring Soon
+                                        </span>
+                                        {% endif %}
+                                        {% if medicine.description %}
+                                        <br><small class="text-muted">{{ medicine.description[:80] }}{% if medicine.description|length > 80 %}...{% endif %}</small>
+                                        {% endif %}
+                                    </td>
+                                    <td><span class="badge bg-info">{{ medicine.category }}</span></td>
+                                    <td>{{ medicine.manufacturer }}</td>
+                                    <td><strong>₹{{ "%.2f"|format(medicine.price) }}</strong></td>
+                                    <td>
+                                        <span class="badge {% if medicine.is_low_stock() %}bg-danger{% else %}bg-success{% endif %}">
+                                            {{ medicine.stock }} units
+                                        </span>
+                                    </td>
+                                    <td>{{ medicine.expiry_date.strftime('%Y-%m-%d') }}</td>
+                                    <td><code>{{ medicine.barcode }}</code></td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <!-- Pagination -->
+                    {% if medicines.pages > 1 %}
+                    <nav aria-label="Medicine pagination">
+                        <ul class="pagination justify-content-center">
+                            <li class="page-item {% if not medicines.has_prev %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('shared.products', page=medicines.prev_num, search=form.search.data, category=form.category.data, sort_by=form.sort_by.data) }}">
+                                    Previous
+                                </a>
+                            </li>
+                            {% for page_num in medicines.iter_pages(left_edge=1, right_edge=1, left_current=1, right_current=2) %}
+                                {% if page_num %}
+                                    <li class="page-item {% if page_num == medicines.page %}active{% endif %}">
+                                        <a class="page-link" href="{{ url_for('shared.products', page=page_num, search=form.search.data, category=form.category.data, sort_by=form.sort_by.data) }}">
+                                            {{ page_num }}
+                                        </a>
+                                    </li>
+                                {% else %}
+                                    <li class="page-item disabled"><span class="page-link">...</span></li>
+                                {% endif %}
+                            {% endfor %}
+                            <li class="page-item {% if not medicines.has_next %}disabled{% endif %}">
+                                <a class="page-link" href="{{ url_for('shared.products', page=medicines.next_num, search=form.search.data, category=form.category.data, sort_by=form.sort_by.data) }}">
+                                    Next
+                                </a>
+                            </li>
+                        </ul>
+                    </nav>
+                    {% endif %}
+
+                    <div class="text-muted text-center mt-3">
+                        Showing {{ medicines.items|length }} of {{ medicines.total }} medicines
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <div class="alert alert-info">
+                <h4 class="alert-heading"><i class="fas fa-info-circle"></i> No Medicines Found</h4>
+                <p>No medicines match your search criteria. Try adjusting your filters.</p>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
